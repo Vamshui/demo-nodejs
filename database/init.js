@@ -1,25 +1,43 @@
-// Creates the SQLite database from schema.sql and seeds sample products.
-//   node init.js           create tables, seed products if the table is empty
-//   node init.js --reset   delete the database file first
-const { DatabaseSync } = require('node:sqlite');
+// Applies schema.sql to a PostgreSQL database and seeds sample products.
+//   DATABASE_URL=postgres://user:pass@host:5432/db node init.js
+//   node init.js --reset     drops ALL tables first (development only)
+const { Client } = require('pg');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const dbFile = process.env.DB_PATH || path.join(__dirname, 'shop.db');
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error('DATABASE_URL is not set, e.g. postgres://postgres:postgres@localhost:5432/postgres');
+  process.exit(1);
+}
+
 const read = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
 
-if (process.argv.includes('--reset')) {
-  for (const suffix of ['', '-wal', '-shm']) fs.rmSync(dbFile + suffix, { force: true });
+async function main() {
+  const client = new Client({
+    connectionString: url,
+    ssl: process.env.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+  });
+  await client.connect();
+  try {
+    if (process.argv.includes('--reset')) {
+      await client.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+      console.log('Dropped all tables');
+    }
+    await client.query(read('schema.sql'));
+
+    const { rows } = await client.query('SELECT COUNT(*)::int AS count FROM products');
+    if (rows[0].count === 0) {
+      await client.query(read('seed.sql'));
+      console.log('Seeded sample products');
+    }
+    console.log('Database ready');
+  } finally {
+    await client.end();
+  }
 }
 
-const db = new DatabaseSync(dbFile);
-db.exec(read('schema.sql'));
-
-const { count } = db.prepare('SELECT COUNT(*) AS count FROM products').get();
-if (count === 0) {
-  db.exec(read('seed.sql'));
-  console.log('Seeded sample products');
-}
-db.close();
-
-console.log(`Database ready: ${dbFile}`);
+main().catch((err) => {
+  console.error(err.message);
+  process.exit(1);
+});

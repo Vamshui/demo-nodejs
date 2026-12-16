@@ -1,56 +1,86 @@
 # ShopEasy – sample e-commerce app (Node.js)
 
-Three independent projects, each with its own folder and its own start command:
+Three independent services, each in its own folder with its own start command:
 
-| Part         | Tech                               | Folder        | Port |
-|--------------|------------------------------------|---------------|------|
-| **Database** | SQLite (`node:sqlite`) – schema, seed, init script | `database/` | – |
-| **API**      | Express REST API, token auth, CORS | `api/`        | 4000 |
-| **Frontend** | HTML + CSS + vanilla JS (SPA)      | `frontend/`   | 3000 |
+| Service      | Tech                                         | Folder        | Port |
+|--------------|----------------------------------------------|---------------|------|
+| **Database** | PostgreSQL – schema, seed data, init script  | `database/`   | 5432 |
+| **API**      | Express REST API, token auth                 | `api/`        | 4000 |
+| **Frontend** | HTML + CSS + vanilla JS, tiny Node server    | `frontend/`   | 3000 |
 
 ```
-Browser ──► frontend (3000) ──fetch──► api (4000) ──► database/shop.db
+Browser ──► frontend (3000) ──/api proxy──► api (4000) ──DATABASE_URL──► PostgreSQL (5432)
 ```
 
-Features: product catalog with HD product photos, search and categories, product detail, cart (saved in the browser), sign up / login, checkout, order history, and stock that is reduced atomically when an order is placed.
+The browser only talks to the frontend. The frontend server serves the pages and forwards `/api/*` to the API, so the API can stay **private** and CORS is not needed.
+
+Features: product catalog with HD product photos, search and categories, product detail, cart (saved in the browser), sign up / login, checkout, order history, and stock that is reduced atomically (row locks in a transaction) when an order is placed.
 
 Product photos are stored in `frontend/public/images/` (the `products.image` column holds the relative path) and come from [Unsplash](https://unsplash.com), used under the Unsplash License.
 
-## Run
+## Run locally
 
 Requires Node.js 22.5+. Start in this order, each in its own terminal:
 
 ```bash
-# 1. Database – creates database/shop.db and seeds sample products
+# 1. Database – a local PostgreSQL-compatible server on port 5432 (data kept in database/pgdata)
 cd database
-npm run init          # npm run reset  → recreate from scratch
+npm install
+npm run dev
 
-# 2. API – http://localhost:4000/api
+# 2. API – http://localhost:4000/api  (creates tables + sample products on first start)
 cd api
 npm install
-npm start             # npm test → API tests (in-memory DB built from database/*.sql)
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres npm start
+#   PowerShell:  $env:DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres'; npm start
 
 # 3. Frontend – http://localhost:3000
 cd frontend
 npm start
 ```
 
+Already have PostgreSQL (or Docker)? Skip step 1 and point `DATABASE_URL` at it. `npm test` in `api/` needs no database server (it uses in-process PGlite).
+
+## Deploy (three separate services)
+
+| Service    | Root directory | Build           | Start         | Environment variables |
+|------------|----------------|-----------------|---------------|-----------------------|
+| Database   | –              | –               | –             | Create a managed **PostgreSQL** service and copy its connection URL |
+| **API**    | `api`          | `npm install`   | `npm start`   | `DATABASE_URL` (required), `PORT` (default 4000), `DATABASE_SSL=true` if the database requires SSL |
+| **Frontend** | `frontend`   | –               | `npm start`   | `API_URL` = address of the API service (e.g. `http://api:4000` on a private network), `PORT` |
+
+On first start the API waits for the database, creates the tables and seeds sample products (set `SEED_SAMPLE_DATA=false` to skip seeding). Because the database is a separate service, data survives API/frontend redeploys.
+
 ## Configuration
 
-| Where      | Setting       | Default                    | Purpose                                  |
-|------------|---------------|----------------------------|------------------------------------------|
-| API        | `PORT`        | `4000`                     | API port                                 |
-| API        | `DB_PATH`     | `database/shop.db`         | SQLite file to open                      |
-| API        | `CORS_ORIGIN` | `http://localhost:3000`    | Frontend origin allowed to call the API  |
-| Database   | `DB_PATH`     | `database/shop.db`         | SQLite file to create                    |
-| Frontend   | `PORT`        | `3000`                     | Frontend port                            |
-| Frontend   | `API_URL` in `frontend/public/config.js` | `http://localhost:4000` | Where the API lives |
+| Service  | Variable            | Default                  | Purpose                                         |
+|----------|---------------------|--------------------------|-------------------------------------------------|
+| API      | `DATABASE_URL`      | – (required)             | PostgreSQL connection string                    |
+| API      | `DATABASE_SSL`      | off                      | `true` to connect with SSL (no cert verification) |
+| API      | `DATABASE_POOL_MAX` | `10`                     | Max DB connections                              |
+| API      | `SEED_SAMPLE_DATA`  | on                       | `false` to start with an empty catalog          |
+| API      | `PORT`              | `4000`                   | API port                                        |
+| API      | `CORS_ORIGIN`       | `http://localhost:3000`  | Only needed if a browser calls the API directly |
+| Frontend | `API_URL`           | `http://localhost:4000`  | Where `/api` requests are forwarded             |
+| Frontend | `PORT`              | `3000`                   | Frontend port                                   |
+
+## Database project
+
+`database/` holds the schema (`schema.sql`), sample data (`seed.sql`) and tools:
+
+```bash
+cd database
+DATABASE_URL=... npm run init     # apply schema + seed (idempotent)
+DATABASE_URL=... npm run reset    # DROP everything, then init (development only)
+```
+
+`api/db/*.sql` is a copy of these two files, so the API can create its tables when only the `api/` folder is deployed. A test fails if the copies differ; after editing `database/*.sql`, copy them to `api/db/`.
 
 ## API
 
 | Method | Path                 | Auth | Description                                         |
 |--------|----------------------|------|-----------------------------------------------------|
-| GET    | `/api/health`        |      | Health check                                        |
+| GET    | `/api/health`        |      | Health check (503 if the database is unreachable)   |
 | POST   | `/api/auth/register` |      | `{ name, email, password }` → `{ token, user }`     |
 | POST   | `/api/auth/login`    |      | `{ email, password }` → `{ token, user }`           |
 | GET    | `/api/auth/me`       | ✔    | Current user                                        |

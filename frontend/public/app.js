@@ -32,7 +32,7 @@ function toast(message) {
 }
 
 async function api(url, { method = 'GET', body } = {}) {
-  const res = await fetch(window.API_URL + url, {
+  const res = await fetch(url, {
     method,
     headers: {
       'Content-Type': 'application/json',
@@ -315,7 +315,7 @@ async function ordersView() {
           h('div', { class: 'panel order' },
             h('div', { class: 'order-head' },
               h('strong', {}, `Order #${o.id}`),
-              h('span', { class: 'muted' }, `${o.created_at} UTC`),
+              h('span', { class: 'muted' }, new Date(o.created_at).toLocaleString()),
               h('span', { class: 'status' }, o.status)
             ),
             o.items.map((i) =>

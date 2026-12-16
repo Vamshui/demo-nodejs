@@ -1,13 +1,21 @@
 {
   "name": "shopeasy-database",
   "version": "1.0.0",
-  "description": "ShopEasy SQLite database: schema, seed data and init script",
+  "description": "ShopEasy PostgreSQL database: schema, seed data, init script and a local dev server",
   "private": true,
   "scripts": {
+    "dev": "pglite-server --db=./pgdata --port=5432 --max-connections=10",
     "init": "node init.js",
     "reset": "node init.js --reset"
   },
   "engines": {
     "node": ">=22.5"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4"
   }
 }

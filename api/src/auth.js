@@ -22,17 +22,20 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(actual, expected);
 }
 
-// The signing secret lives in the DB so tokens survive server restarts.
-function getSecret(db) {
-  const row = db.prepare("SELECT value FROM settings WHERE key = 'token_secret'").get();
-  if (row) return row.value;
+// The signing secret lives in the DB so tokens survive restarts and work across API instances.
+async function getSecret(db) {
   const secret = crypto.randomBytes(32).toString('hex');
-  db.prepare("INSERT INTO settings (key, value) VALUES ('token_secret', ?)").run(secret);
-  return secret;
+  const [row] = await db.query(
+    `INSERT INTO settings (key, value) VALUES ('token_secret', $1)
+     ON CONFLICT (key) DO UPDATE SET value = settings.value
+     RETURNING value`,
+    [secret]
+  );
+  return row.value;
 }
 
-function createAuth(db) {
-  const secret = getSecret(db);
+async function createAuth(db) {
+  const secret = await getSecret(db);
   const sign = (body) => crypto.createHmac('sha256', secret).update(body).digest('base64url');
 
   function issueToken(user) {
@@ -54,13 +57,17 @@ function createAuth(db) {
     }
   }
 
-  function requireAuth(req, res, next) {
-    const header = req.headers.authorization || '';
-    const payload = header.startsWith('Bearer ') ? readToken(header.slice(7)) : null;
-    const user = payload && db.prepare('SELECT id, name, email FROM users WHERE id = ?').get(payload.id);
-    if (!user) return next(new HttpError(401, 'Please log in'));
-    req.user = user;
-    next();
+  async function requireAuth(req, res, next) {
+    try {
+      const header = req.headers.authorization || '';
+      const payload = header.startsWith('Bearer ') ? readToken(header.slice(7)) : null;
+      const [user] = payload ? await db.query('SELECT id, name, email FROM users WHERE id = $1', [payload.id]) : [];
+      if (!user) throw new HttpError(401, 'Please log in');
+      req.user = user;
+      next();
+    } catch (err) {
+      next(err);
+    }
   }
 
   return { issueToken, requireAuth };

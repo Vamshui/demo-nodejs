@@ -1,10 +1,13 @@
-// Minimal static file server for the frontend (no dependencies).
+// Minimal frontend server (no dependencies): serves public/ and proxies /api to the API service.
 const http = require('node:http');
+const https = require('node:https');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const port = process.env.PORT || 3000;
 const root = path.join(__dirname, 'public');
+const apiUrl = new URL(process.env.API_URL || 'http://localhost:4000');
+const apiClient = apiUrl.protocol === 'https:' ? https : http;
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -12,8 +15,31 @@ const types = {
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
 };
+
+// The API can stay private: the browser only talks to this server, which forwards /api requests.
+function proxyToApi(req, res) {
+  const upstream = apiClient.request(
+    {
+      hostname: apiUrl.hostname,
+      port: apiUrl.port || (apiUrl.protocol === 'https:' ? 443 : 80),
+      path: req.url,
+      method: req.method,
+      headers: { ...req.headers, host: apiUrl.host },
+    },
+    (apiRes) => {
+      res.writeHead(apiRes.statusCode, apiRes.headers);
+      apiRes.pipe(res);
+    }
+  );
+  upstream.on('error', () => {
+    if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'API is unavailable' }));
+  });
+  req.pipe(upstream);
+}
 
 http
   .createServer((req, res) => {
@@ -22,6 +48,11 @@ http
       pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     } catch {
       res.writeHead(400).end('Bad request');
+      return;
+    }
+
+    if (pathname === '/api' || pathname.startsWith('/api/')) {
+      proxyToApi(req, res);
       return;
     }
 

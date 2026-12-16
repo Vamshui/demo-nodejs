@@ -2,21 +2,23 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { DatabaseSync } = require('node:sqlite');
+const { PGlite } = require('@electric-sql/pglite');
+const { initSchema } = require('../src/db');
 const { createApp } = require('../src/app');
 
-// Builds an in-memory DB from the database project's schema and seed files.
-function createTestDb() {
-  const dir = path.join(__dirname, '..', '..', 'database');
-  const db = new DatabaseSync(':memory:');
-  db.exec(fs.readFileSync(path.join(dir, 'schema.sql'), 'utf8'));
-  db.exec(fs.readFileSync(path.join(dir, 'seed.sql'), 'utf8'));
-  return db;
+// Same query()/tx() interface as createDb(), backed by in-process PGlite (real Postgres, no server needed).
+function pgliteDb(pg) {
+  return {
+    query: async (sql, params) => (params ? (await pg.query(sql, params)).rows : (await pg.exec(sql)).at(-1)?.rows ?? []),
+    tx: (fn) => pg.transaction((t) => fn({ query: async (sql, params) => (await t.query(sql, params)).rows })),
+  };
 }
 
 async function withServer(fn) {
-  const db = createTestDb();
-  const server = createApp(db).listen(0);
+  const pg = new PGlite();
+  const db = pgliteDb(pg);
+  await initSchema(db);
+  const server = (await createApp(db)).listen(0);
   const base = `http://localhost:${server.address().port}/api`;
 
   const call = async (path, { method = 'GET', body, token } = {}) => {
@@ -32,16 +34,32 @@ async function withServer(fn) {
     await fn(call);
   } finally {
     server.close();
+    await pg.close();
   }
 }
 
 const register = (call, email = 'a@test.com') =>
   call('/auth/register', { method: 'POST', body: { name: 'Asha', email, password: 'secret123' } });
 
+test("api/db SQL copies match the database project's files", () => {
+  for (const file of ['schema.sql', 'seed.sql']) {
+    const copy = fs.readFileSync(path.join(__dirname, '..', 'db', file), 'utf8');
+    const original = fs.readFileSync(path.join(__dirname, '..', '..', 'database', file), 'utf8');
+    assert.strictEqual(copy, original, `api/db/${file} differs from database/${file}`);
+  }
+});
+
+test('health reports ok', async () => {
+  await withServer(async (call) => {
+    assert.deepStrictEqual((await call('/health')).data, { status: 'ok' });
+  });
+});
+
 test('products: list, filter by category, search, detail', async () => {
   await withServer(async (call) => {
     const all = await call('/products');
     assert.strictEqual(all.data.length, 12);
+    assert.ok(all.data.every((p) => p.image.startsWith('images/')));
 
     const books = await call('/products?category=Books');
     assert.ok(books.data.length > 0 && books.data.every((p) => p.category === 'Books'));
@@ -52,8 +70,11 @@ test('products: list, filter by category, search, detail', async () => {
     // LIKE wildcards in the search term are treated literally
     assert.strictEqual((await call('/products?search=_')).data.length, 0);
     assert.deepStrictEqual((await call('/products?search=%25')).data.map((p) => p.name), ['Cotton T-Shirt']);
+
     assert.strictEqual((await call('/products/1')).status, 200);
     assert.strictEqual((await call('/products/9999')).status, 404);
+    assert.strictEqual((await call('/products/abc')).status, 404);
+    assert.strictEqual((await call('/products/99999999999')).status, 404);
   });
 });
 
@@ -91,6 +112,7 @@ test('orders: require login, compute total, reduce stock, list history', async (
     assert.strictEqual(placed.status, 201);
     assert.strictEqual(placed.data.total_cents, 2 * 5999 + 1499);
     assert.strictEqual(placed.data.items.length, 2);
+    assert.ok(placed.data.items.every((i) => i.image && i.name));
 
     assert.strictEqual((await call('/products/1')).data.stock, 23);
 
