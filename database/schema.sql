@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS products (
   category    TEXT    NOT NULL,
   price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
   stock       INTEGER NOT NULL CHECK (stock >= 0),
-  emoji       TEXT    NOT NULL DEFAULT '📦'
+  image       TEXT    NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS orders (

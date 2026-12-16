@@ -5,7 +5,7 @@ const toastEl = document.getElementById('toast');
 const state = {
   token: localStorage.getItem('token'),
   user: JSON.parse(localStorage.getItem('user') || 'null'),
-  cart: JSON.parse(localStorage.getItem('cart') || '[]'), // [{ id, name, emoji, price_cents, stock, qty }]
+  cart: JSON.parse(localStorage.getItem('cart') || '[]').filter((l) => l.image), // [{ id, name, image, price_cents, stock, qty }]
 };
 
 const money = (cents) => `$${(cents / 100).toFixed(2)}`;
@@ -76,8 +76,8 @@ function addToCart(product, qty = 1) {
   if (wanted > product.stock) return toast(`Only ${product.stock} in stock`);
   if (line) Object.assign(line, { qty: wanted, stock: product.stock, price_cents: product.price_cents });
   else {
-    const { id, name, emoji, price_cents, stock } = product;
-    state.cart.push({ id, name, emoji, price_cents, stock, qty });
+    const { id, name, image, price_cents, stock } = product;
+    state.cart.push({ id, name, image, price_cents, stock, qty });
   }
   saveCart();
   toast(`Added "${product.name}" to cart`);
@@ -85,6 +85,8 @@ function addToCart(product, qty = 1) {
 
 const cartCount = () => state.cart.reduce((n, l) => n + l.qty, 0);
 const cartTotal = () => state.cart.reduce((sum, l) => sum + l.price_cents * l.qty, 0);
+
+const photo = (src, alt, cls) => h('img', { class: cls, src, alt, loading: 'lazy' });
 
 // ---- Layout ----
 function renderNav() {
@@ -122,13 +124,15 @@ async function homeView() {
       ...(products.length
         ? products.map((p) =>
             h('div', { class: 'card' },
-              h('div', { class: 'emoji' }, p.emoji),
-              h('h3', {}, h('a', { href: `#/product/${p.id}` }, p.name)),
-              h('span', { class: 'muted' }, p.category),
-              stockLabel(p),
-              h('div', { class: 'spacer' }),
-              h('div', { class: 'price' }, money(p.price_cents)),
-              h('button', { disabled: p.stock === 0, onClick: () => addToCart(p) }, 'Add to cart')
+              h('a', { href: `#/product/${p.id}`, class: 'thumb' }, photo(p.image, p.name)),
+              h('div', { class: 'card-body' },
+                h('span', { class: 'category' }, p.category),
+                h('h3', {}, h('a', { href: `#/product/${p.id}` }, p.name)),
+                stockLabel(p),
+                h('div', { class: 'spacer' }),
+                h('div', { class: 'price' }, money(p.price_cents)),
+                h('button', { disabled: p.stock === 0, onClick: () => addToCart(p) }, 'Add to cart')
+              )
             )
           )
         : [h('p', { class: 'muted' }, 'No products found.')])
@@ -165,7 +169,15 @@ async function homeView() {
 
   renderChips();
   await loadProducts();
-  return h('div', {}, h('h1', {}, 'Products'), h('div', { class: 'toolbar' }, searchInput, chips), grid);
+  return h('div', {},
+    h('section', { class: 'hero' },
+      h('h1', {}, 'Quality products, delivered.'),
+      h('p', {}, 'Electronics, clothing, home essentials and books at honest prices.')
+    ),
+    h('h2', {}, 'Shop all products'),
+    h('div', { class: 'toolbar' }, searchInput, chips),
+    grid
+  );
 }
 
 async function productView(id) {
@@ -174,7 +186,7 @@ async function productView(id) {
   return h('div', {},
     h('p', {}, h('a', { href: '#/' }, '← Back to shop')),
     h('div', { class: 'panel detail' },
-      h('div', { class: 'emoji' }, p.emoji),
+      photo(p.image, p.name, 'detail-img'),
       h('div', {},
         h('h1', {}, p.name),
         h('p', { class: 'muted' }, p.category),
@@ -210,7 +222,7 @@ function cartView() {
     h('div', { class: 'panel' },
       state.cart.map((l) =>
         h('div', { class: 'row' },
-          h('div', { class: 'emoji' }, l.emoji),
+          photo(l.image, l.name, 'thumb-sm'),
           h('div', { class: 'grow' }, h('a', { href: `#/product/${l.id}` }, l.name), h('div', { class: 'muted' }, money(l.price_cents))),
           h('div', { class: 'qty' },
             h('button', { class: 'secondary', onClick: () => change(l, -1) }, '−'),
@@ -280,7 +292,7 @@ function checkoutView() {
       h('div', { class: 'panel' },
         h('h3', {}, 'Order summary'),
         state.cart.map((l) =>
-          h('div', { class: 'row' }, h('span', { class: 'grow' }, `${l.emoji} ${l.name} × ${l.qty}`), h('span', {}, money(l.price_cents * l.qty)))
+          h('div', { class: 'row' }, photo(l.image, l.name, 'thumb-sm'), h('span', { class: 'grow' }, `${l.name} × ${l.qty}`), h('span', {}, money(l.price_cents * l.qty)))
         ),
         h('div', { class: 'total' }, h('span', {}, 'Total'), h('span', {}, money(cartTotal())))
       )
@@ -307,7 +319,7 @@ async function ordersView() {
               h('span', { class: 'status' }, o.status)
             ),
             o.items.map((i) =>
-              h('div', { class: 'row' }, h('span', { class: 'grow' }, `${i.emoji} ${i.name} × ${i.quantity}`), h('span', {}, money(i.unit_price_cents * i.quantity)))
+              h('div', { class: 'row' }, photo(i.image, i.name, 'thumb-sm'), h('span', { class: 'grow' }, `${i.name} × ${i.quantity}`), h('span', {}, money(i.unit_price_cents * i.quantity)))
             ),
             h('div', { class: 'muted' }, `Ship to: ${o.shipping_name}, ${o.shipping_address}`),
             h('div', { class: 'total' }, h('span', {}, 'Total'), h('span', {}, money(o.total_cents)))

@@ -12,7 +12,9 @@ Three independent projects, each with its own folder and its own start command:
 Browser ──► frontend (3000) ──fetch──► api (4000) ──► database/shop.db
 ```
 
-Features: product catalog with search and categories, product detail, cart (saved in the browser), sign up / login, checkout, order history, and stock that is reduced atomically when an order is placed.
+Features: product catalog with HD product photos, search and categories, product detail, cart (saved in the browser), sign up / login, checkout, order history, and stock that is reduced atomically when an order is placed.
+
+Product photos are stored in `frontend/public/images/` (the `products.image` column holds the relative path) and come from [Unsplash](https://unsplash.com), used under the Unsplash License.
 
 ## Run
 

@@ -95,7 +95,7 @@ function createApp(db) {
     const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(id);
     order.items = db
       .prepare(
-        `SELECT oi.product_id, p.name, p.emoji, oi.quantity, oi.unit_price_cents
+        `SELECT oi.product_id, p.name, p.image, oi.quantity, oi.unit_price_cents
          FROM order_items oi JOIN products p ON p.id = oi.product_id
          WHERE oi.order_id = ? ORDER BY oi.id`
       )
