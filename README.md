@@ -47,7 +47,7 @@ Already have PostgreSQL (or Docker)? Skip step 1 and point `DATABASE_URL` at it.
 |------------|----------------|-----------------|---------------|-----------------------|
 | Database   | –              | –               | –             | Create a managed **PostgreSQL** service and copy its connection URL |
 | **API**    | `api`          | `npm install`   | `npm start`   | `DATABASE_URL` (required), `PORT` (default 4000), `DATABASE_SSL=true` if the database requires SSL |
-| **Frontend** | `frontend`   | –               | `npm start`   | `API_URL` = address of the API service (e.g. `http://api:4000` on a private network), `PORT` |
+| **Frontend** | `frontend`   | –               | `npm start`   | `API_URL` = address of the API service (e.g. `http://api:4000`). If unset, `http://api:4000` is tried automatically. `PORT` |
 
 On first start the API waits for the database, creates the tables and seeds sample products (set `SEED_SAMPLE_DATA=false` to skip seeding). Because the database is a separate service, data survives API/frontend redeploys.
 
@@ -61,7 +61,7 @@ On first start the API waits for the database, creates the tables and seeds samp
 | API      | `SEED_SAMPLE_DATA`  | on                       | `false` to start with an empty catalog          |
 | API      | `PORT`              | `4000`                   | API port                                        |
 | API      | `CORS_ORIGIN`       | `http://localhost:3000`  | Only needed if a browser calls the API directly |
-| Frontend | `API_URL`           | `http://localhost:4000`  | Where `/api` requests are forwarded             |
+| Frontend | `API_URL`           | tries `http://localhost:4000`, then `http://api:4000` | Where `/api` requests are forwarded. Set it explicitly when your API service has another name or address |
 | Frontend | `PORT`              | `3000`                   | Frontend port                                   |
 
 ## Database project
