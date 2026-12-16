@@ -1,11 +1,21 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { openDb, seedProducts } = require('../src/db');
+const fs = require('node:fs');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
 const { createApp } = require('../src/app');
 
+// Builds an in-memory DB from the database project's schema and seed files.
+function createTestDb() {
+  const dir = path.join(__dirname, '..', '..', 'database');
+  const db = new DatabaseSync(':memory:');
+  db.exec(fs.readFileSync(path.join(dir, 'schema.sql'), 'utf8'));
+  db.exec(fs.readFileSync(path.join(dir, 'seed.sql'), 'utf8'));
+  return db;
+}
+
 async function withServer(fn) {
-  const db = openDb(':memory:');
-  seedProducts(db);
+  const db = createTestDb();
   const server = createApp(db).listen(0);
   const base = `http://localhost:${server.address().port}/api`;
 

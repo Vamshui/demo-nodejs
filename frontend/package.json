@@ -1,0 +1,13 @@
+{
+  "name": "shopeasy-frontend",
+  "version": "1.0.0",
+  "description": "ShopEasy frontend (static HTML/CSS/JS) that talks to the API over HTTP",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

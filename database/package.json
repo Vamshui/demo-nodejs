@@ -1,0 +1,13 @@
+{
+  "name": "shopeasy-database",
+  "version": "1.0.0",
+  "description": "ShopEasy SQLite database: schema, seed data and init script",
+  "private": true,
+  "scripts": {
+    "init": "node init.js",
+    "reset": "node init.js --reset"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

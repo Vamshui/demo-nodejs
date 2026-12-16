@@ -1,7 +1,7 @@
 {
-  "name": "demo-nodejs",
+  "name": "shopeasy-api",
   "version": "1.0.0",
-  "description": "Sample e-commerce app: frontend + REST API + SQLite database",
+  "description": "ShopEasy REST API (Express) backed by the SQLite database project",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
@@ -13,6 +13,7 @@
   },
   "license": "MIT",
   "dependencies": {
+    "cors": "^2.8.5",
     "express": "^4.21.2"
   }
 }

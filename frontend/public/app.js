@@ -32,7 +32,7 @@ function toast(message) {
 }
 
 async function api(url, { method = 'GET', body } = {}) {
-  const res = await fetch(url, {
+  const res = await fetch(window.API_URL + url, {
     method,
     headers: {
       'Content-Type': 'application/json',
