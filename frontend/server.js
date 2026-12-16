@@ -34,7 +34,8 @@ function proxyToApi(req, res) {
       apiRes.pipe(res);
     }
   );
-  upstream.on('error', () => {
+  upstream.on('error', (err) => {
+    console.error(`API proxy error for ${req.method} ${req.url} -> ${apiUrl.origin}: ${err.code || err.message}`);
     if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'API is unavailable' }));
   });
@@ -71,4 +72,7 @@ http
       res.end(data);
     });
   })
-  .listen(port, () => console.log(`ShopEasy frontend running at http://localhost:${port}`));
+  .listen(port, () => {
+    console.log(`ShopEasy frontend running at http://localhost:${port}`);
+    console.log(`Forwarding /api to ${apiUrl.origin}${process.env.API_URL ? '' : ' (API_URL is not set, using the default)'}`);
+  });
